@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  ttp:
+    build: .
+    image: mpc-base-image:latest
+    container_name: mpc_ttp
+    hostname: ttp-service 
+    command: python src/ttp_server.py
+    networks:
+      - mpc_net
+
+  party0:
+    build: .
+    image: mpc-base-image:latest
+    container_name: mpc_party0
+    environment:
+      - RANK=0
+      - WORLD_SIZE=2
+      - MASTER_ADDR=party0
+      - MASTER_PORT=12355
+      - TTP_HOST=ttp-service
+      - TTP_PORT=8765
+      - INPUT_FILE_PATH=/app/data/party0/x.txt 
+    command: python src/worker.py
+    depends_on:
+      - ttp 
+    networks:
+      - mpc_net
+    hostname: party0
+    volumes:
+      - ./data:/app/data
+
+  party1:
+    build: .
+    image: mpc-base-image:latest
+    container_name: mpc_party1
+    environment:
+      - RANK=1
+      - WORLD_SIZE=2
+      - MASTER_ADDR=party0
+      - MASTER_PORT=12355
+      - TTP_HOST=ttp-service
+      - TTP_PORT=8765
+      - INPUT_FILE_PATH=/app/data/party1/y.txt 
+    command: python src/worker.py
+    depends_on:
+      - party0 
+      - ttp     
+    networks:
+      - mpc_net
+    hostname: party1
+    volumes:
+      - ./data:/app/data
+
+networks:
+  mpc_net:
+    driver: bridge
